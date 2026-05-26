@@ -12,7 +12,7 @@ const providerConfig = {
   glazewm: { type: "glazewm" },
   memory: { type: "memory", refreshInterval: 5000 },
   network: { type: "network", refreshInterval: 2000 },
-  weather: { type: "weather", refreshInterval: 1000 * 60 * 15 }, // 15 minutes
+  weather: { type: "weather", latitude: 36.06, longitude: 103.79, refreshInterval: 1000 * 60 * 15 }, // 15 minutes
   media: { type: "media" },
   audio: { type: "audio" }
 } satisfies ProviderGroupConfig;

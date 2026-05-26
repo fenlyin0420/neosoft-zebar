@@ -40,15 +40,45 @@
     }
   });
 
-  const secondsToHms = (d: number) => {
-    d = Number(d);
-    const h = Math.floor(d / 3600);
-    const m = Math.floor((d % 3600) / 60);
-    const s = Math.floor((d % 3600) % 60);
-
-    return `${h > 0 ? h + ":" : ""}${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
-  };
+  const BAR_COUNT = 5;
 </script>
+
+<style>
+  .eq-bar {
+    width: 3px;
+    height: 4px;
+    border-radius: 9999px;
+    background: currentColor;
+    color: inherit;
+    transition: height 0.15s;
+  }
+
+  .eq-container .eq-bar:nth-child(1) { --d: 0.6s; }
+  .eq-container .eq-bar:nth-child(2) { --d: 0.45s; }
+  .eq-container .eq-bar:nth-child(3) { --d: 0.7s; }
+  .eq-container .eq-bar:nth-child(4) { --d: 0.5s; }
+  .eq-container .eq-bar:nth-child(5) { --d: 0.8s; }
+
+  .eq-container .eq-bar:nth-child(1) { --delay: 0s; }
+  .eq-container .eq-bar:nth-child(2) { --delay: 0.12s; }
+  .eq-container .eq-bar:nth-child(3) { --delay: 0.24s; }
+  .eq-container .eq-bar:nth-child(4) { --delay: 0.08s; }
+  .eq-container .eq-bar:nth-child(5) { --delay: 0.2s; }
+
+  .eq-bar.playing {
+    animation-name: eq-bounce;
+    animation-duration: var(--d, 0.6s);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  @keyframes eq-bounce {
+    0% { height: 4px; }
+    100% { height: 20px; }
+  }
+</style>
 
 <SmoothDiv outerClass="flex justify-end">
   {#if isOnPrimaryMonitor() && media && shownSession}
@@ -84,26 +114,15 @@
             <Play class="transition transform group-hover:scale-125" />
           {/if}
         </Meter>
-        <SmoothDiv
-          innerClass="relative flex items-center justify-center min-w-24 max-w-24 sm:max-w-48 md:max-w-64 lg:max-w-xs xl:max-w-sm"
-        >
-          <span
-            class="transition truncate group-hover:translate-y-full group-hover:opacity-0"
-          >
-            <p class="truncate">
-              {shownSession.title}
-            </p>
-          </span>
-          <span
-            class="absolute inset-0 inline-flex items-center justify-center transform -translate-y-full {shownSession.title
-              ? 'opacity-0'
-              : ''} transition-all group-hover:translate-y-0 group-hover:opacity-100"
-          >
-            {secondsToHms(shownSession.position)}/{secondsToHms(
-              shownSession.endTime
-            )}
-          </span>
-        </SmoothDiv>
+        <div class="flex items-end gap-[3px] h-5 ml-2 eq-container">
+          {#each Array(BAR_COUNT) as _, i}
+            <div
+              class="eq-bar"
+              class:playing={shownSession.isPlaying}
+
+            ></div>
+          {/each}
+        </div>
       </button>
       <SmoothDiv
         height={false}
