@@ -33,7 +33,7 @@
     "postcss": "^8.5.6",
     "prettier": "^3.6.2",
     "prettier-plugin-svelte": "^3.4.0",
-    "svelte": "^5.38.6",
+    "svelte": "^5.55.9",
     "svelte-check": "^4.3.1",
     "svelte-range-slider-pips": "https://github.com/blaiyz/svelte-range-slider-pips/tarball/main",
     "tailwindcss": "^3.4.17",
