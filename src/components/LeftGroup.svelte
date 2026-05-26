@@ -17,12 +17,14 @@
   import GlobeOff from "@lucide/svelte/icons/globe-off";
   import WifiZero from "@lucide/svelte/icons/wifi-zero";
   import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
+  import LogOut from "@lucide/svelte/icons/log-out";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Power from "@lucide/svelte/icons/power";
   import Button from "./Button.svelte";
   import Meter from "./Meter.svelte";
   import * as zebar from "zebar";
 
   import IconHeartFilled from "@tabler/icons-svelte/icons/heart-filled";
-  import IconPowerButton from "@tabler/icons-svelte/icons/power";
   import { config } from "$lib/config.svelte";
   import { providers } from "$lib/providers.svelte";
 
@@ -31,7 +33,21 @@
   let battery = $derived(providers.battery);
   let network = $derived(providers.network);
 
-  // Format network values with adaptive decimal places
+  let powerMenuOpen = $state(false);
+
+  $effect(() => {
+    if (powerMenuOpen) {
+      function close(e: MouseEvent) {
+        const target = e.target as HTMLElement;
+        if (!target.closest(".power-dropdown")) {
+          powerMenuOpen = false;
+        }
+      }
+      window.addEventListener("click", close);
+      return () => window.removeEventListener("click", close);
+    }
+  });
+
   function formatNetworkValue(value: number): string {
     let expanded = value.toFixed(4);
     if (value >= 1000) {
@@ -41,47 +57,73 @@
     }
   }
 
-  // Shutdown handler
-  let shuttingDown = $state(false);
-  async function handlePowerOff() {
+  async function handlePowerAction(action: string) {
+    powerMenuOpen = false;
     try {
-      if (shuttingDown) {
-        await zebar.shellExec("shutdown", ["/a"]);
-        shuttingDown = false;
-      } else {
-        await zebar.shellExec("shutdown", ["/s"]);
-        shuttingDown = true;
+      switch (action) {
+        case "shutdown":
+          await zebar.shellExec("shutdown", ["/s"]);
+          break;
+        case "restart":
+          await zebar.shellExec("shutdown", ["/r"]);
+          break;
+        case "logout":
+          await zebar.shellExec("shutdown", ["/l"]);
+          break;
       }
     } catch (err) {
-      console.error("Shutdown command failed", err);
-      shuttingDown = false;
+      console.error(`${action} command failed`, err);
     }
+  }
+
+  function togglePowerMenu() {
+    powerMenuOpen = !powerMenuOpen;
   }
 </script>
 
 <div class="flex flex-row gap-3 items-center">
   {#if config.showShutdownButton}
-    <Button class="text-zb-icon">
-      <IconPowerButton
-        class="text-zb-icon"
-        onclick={() => {
-          handlePowerOff();
-        }}
-      />
-    </Button>
+    <div class="relative power-dropdown">
+      <Button class="text-zb-icon" callback={togglePowerMenu}>
+        <Power class="text-zb-icon" />
+      </Button>
+      {#if powerMenuOpen}
+        <div
+          class="absolute top-full left-1/2 -translate-x-1/2 mt-2 min-w-32 bg-zb-base border border-zb-border rounded-base shadow-bar z-50"
+        >
+          <button
+            class="flex items-center gap-2 w-full px-3 py-2 text-zb-text text-sm hover:bg-blend-30 transition-colors"
+            onclick={() => handlePowerAction("logout")}
+          >
+            <LogOut class="w-4 h-4" />
+            <span>注销</span>
+          </button>
+          <button
+            class="flex items-center gap-2 w-full px-3 py-2 text-zb-text text-sm hover:bg-blend-30 transition-colors"
+            onclick={() => handlePowerAction("restart")}
+          >
+            <RotateCcw class="w-4 h-4" />
+            <span>重启</span>
+          </button>
+          <button
+            class="flex items-center gap-2 w-full px-3 py-2 text-zb-text text-sm hover:bg-blend-30 transition-colors"
+            onclick={() => handlePowerAction("shutdown")}
+          >
+            <Power class="w-4 h-4" />
+            <span>关机</span>
+          </button>
+        </div>
+      {/if}
+    </div>
   {/if}
   {#if config.showHeartButton}
-    <Button class="text-zb-icon">
-      <IconHeartFilled
-        class="text-zb-icon"
-        onclick={() => {
-          zebar.shellExec("cmd", [
-            "/c",
-            "start",
-            "https://github.com/blaiyz/neosoft-zebar"
-          ]);
-        }}
-      />
+    <Button
+      class="text-zb-icon"
+      callback={() => {
+        zebar.shellExec("cmd", ["/c", "start", "https://www.bilibili.com"]);
+      }}
+    >
+      <IconHeartFilled class="text-zb-icon" />
     </Button>
   {/if}
   {#if config.showCpuSection}

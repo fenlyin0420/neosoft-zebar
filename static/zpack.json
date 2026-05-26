@@ -34,7 +34,7 @@
         "shellCommands": [
           {
             "program": "cmd",
-            "argsRegex": "\\/c start https:\\/\\/github\\.com\\/blaiyz\\/neosoft-zebar"
+            "argsRegex": "\\/c start .*"
           },
           {
             "program": "shutdown",

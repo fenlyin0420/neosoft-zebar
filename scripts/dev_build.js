@@ -23,7 +23,7 @@ async function build() {
 
     // Run build using dev_static directory
     console.log("🏗️ Building...");
-    execSync("vite build", { stdio: "inherit" });
+    execSync("npx vite build", { stdio: "inherit" });
 
     // Restore original directories
     console.log("🔄 Restoring original directories...");

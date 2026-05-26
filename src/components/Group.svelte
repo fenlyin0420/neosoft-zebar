@@ -58,7 +58,7 @@
     ></div>
   {/if}
   <div
-    class="overflow-hidden z-10 {curve(
+    class="    overflow-x-clip z-10 {curve(
       leftCurve,
       rightCurve,
       config.direction
