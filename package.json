@@ -13,7 +13,7 @@
     "schema": "typescript-json-schema ./tsconfig.json Config -o ./static/schema.json"
   },
   "devDependencies": {
-    "@eslint/js": "^9.34.0",
+    "@eslint/js": "^9.39.4",
     "@lucide/svelte": "^0.577.0",
     "@sveltejs/adapter-auto": "^6.1.0",
     "@sveltejs/adapter-static": "^3.0.9",
