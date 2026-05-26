@@ -33,6 +33,105 @@
   let battery = $derived(providers.battery);
   let network = $derived(providers.network);
 
+  // When a VPN/TUN/proxy is active, defaultInterface may be a virtual adapter
+  // or null. Try defaultInterface first, then physical wifi/ethernet, then any
+  // non-loopback interface with an IP address.
+  let networkInterface = $derived(
+    network?.defaultInterface ??
+    network?.interfaces?.find(
+      (i) => i.type === "wifi" || i.type === "ethernet",
+    ) ??
+    network?.interfaces?.find(
+      (i) =>
+        i.type !== "loopback" &&
+        (i.ipv4Addresses.length > 0 || i.ipv6Addresses.length > 0),
+    ) ??
+    null,
+  );
+
+  // Fallback traffic monitoring via netstat -e. netstat reports total bytes
+  // sent/received since boot; we compute per-second deltas between polls.
+  let fallbackTraffic = $state<{
+    received: { iecValue: number; iecUnit: string };
+    transmitted: { iecValue: number; iecUnit: string };
+  } | null>(null);
+
+  let netstatOnline = $state(false);
+  let prevNetBytes = $state<{
+    received: number;
+    sent: number;
+    ts: number;
+  } | null>(null);
+
+  $effect(() => {
+    async function poll() {
+      try {
+        const result = await zebar.shellExec("cmd", ["/c", "netstat -e"]);
+        const lines = (result.stdout || "").split("\n");
+        for (const line of lines) {
+          const nums = line
+            .trim()
+            .split(/\s+/)
+            .filter((p) => !isNaN(Number(p)) && Number(p) > 0)
+            .map(Number);
+          if (nums.length >= 2 && Math.max(...nums) > 1_000_000) {
+            const now = Date.now();
+            const received = nums[nums.length - 2];
+            const sent = nums[nums.length - 1];
+            if (prevNetBytes && prevNetBytes.ts > 0) {
+              const elapsed = (now - prevNetBytes.ts) / 1000;
+              if (elapsed > 0) {
+                fallbackTraffic = {
+                  received: formatTraffic(
+                    Math.max(0, (received - prevNetBytes.received) / elapsed),
+                  ),
+                  transmitted: formatTraffic(
+                    Math.max(0, (sent - prevNetBytes.sent) / elapsed),
+                  ),
+                };
+              }
+            }
+            prevNetBytes = { received, sent, ts: now };
+            netstatOnline = true;
+            break;
+          }
+        }
+      } catch {
+        netstatOnline = false;
+      }
+    }
+
+    poll();
+    const interval = setInterval(poll, 2000);
+    return () => clearInterval(interval);
+  });
+
+  let isNetworkConnected = $derived(
+    !!networkInterface ||
+    !!network?.traffic ||
+    !!network?.defaultGateway ||
+    (network?.interfaces?.some(
+      (i) =>
+        i.type !== "loopback" &&
+        (i.ipv4Addresses.length > 0 || i.ipv6Addresses.length > 0),
+    ) ??
+      false) ||
+    netstatOnline,
+  );
+
+  function formatTraffic(bytesPerSec: number) {
+    const units = ["B", "KiB", "MiB", "GiB"];
+    let unitIdx = 0;
+    let value = bytesPerSec;
+    while (value >= 1024 && unitIdx < units.length - 1) {
+      value /= 1024;
+      unitIdx++;
+    }
+    return { iecValue: value, iecUnit: units[unitIdx] };
+  }
+
+  let displayTraffic = $derived(network?.traffic ?? fallbackTraffic);
+
   let powerMenuOpen = $state(false);
 
   $effect(() => {
@@ -162,50 +261,50 @@
   {#if config.showNetworkSection && isOnPrimaryMonitor()}
     {#if config.showNetworkSection !== "statistics"}
       <div class="flex flex-row pl-2 items-center gap-1">
-        {#if network?.defaultInterface?.type === "ethernet"}
+        {#if networkInterface?.type === "ethernet"}
           <EthernetPort />
-        {:else if network?.defaultInterface?.type === "wifi"}
-          {#if network.defaultGateway!.signalStrength! >= 75}
+        {:else if networkInterface?.type === "wifi"}
+          {#if (network?.defaultGateway?.signalStrength ?? 0) >= 75}
             <Wifi />
-          {:else if network.defaultGateway!.signalStrength! >= 50}
+          {:else if (network?.defaultGateway?.signalStrength ?? 0) >= 50}
             <WifiHigh />
-          {:else if network.defaultGateway!.signalStrength! >= 25}
+          {:else if (network?.defaultGateway?.signalStrength ?? 0) >= 25}
             <WifiLow />
           {:else}
             <WifiZero />
           {/if}
-          {network.defaultGateway?.ssid}
-        {:else if network?.defaultInterface!.type}
+          {network?.defaultGateway?.ssid}
+        {:else if isNetworkConnected}
           <CircleQuestionMark />
         {:else}
           <GlobeOff />
         {/if}
       </div>
     {/if}
-    {#if config.showNetworkSection !== "interface" && network?.traffic}
+    {#if config.showNetworkSection !== "interface" && displayTraffic}
       <div class="flex flex-row items-center gap-2 font-mono">
-        {#if network.traffic.received}
+        {#if displayTraffic.received}
           <div class="flex flex-row items-center">
             <ChevronsDown />
             <div class="flex flex-row items-center gap-1">
               <span class="inline-block text-right align-middle min-w-12">
-                {formatNetworkValue(network.traffic.received.iecValue)}
+                {formatNetworkValue(displayTraffic.received.iecValue)}
               </span>
               <span class="inline-block align-middle min-w-7">
-                {network.traffic.received.iecUnit}
+                {displayTraffic.received.iecUnit}
               </span>
             </div>
           </div>
         {/if}
-        {#if network.traffic.transmitted}
+        {#if displayTraffic.transmitted}
           <div class="flex flex-row items-center">
             <ChevronsUp />
             <div class="flex flex-row items-center gap-1">
               <span class="inline-block text-right align-middle min-w-12">
-                {formatNetworkValue(network.traffic.transmitted.iecValue)}
+                {formatNetworkValue(displayTraffic.transmitted.iecValue)}
               </span>
               <span class="inline-block align-middle min-w-7">
-                {network.traffic.transmitted.iecUnit}
+                {displayTraffic.transmitted.iecUnit}
               </span>
             </div>
           </div>

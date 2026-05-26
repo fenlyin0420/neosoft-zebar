@@ -34,7 +34,7 @@
         "shellCommands": [
           {
             "program": "cmd",
-            "argsRegex": "\\/c start .*"
+            "argsRegex": "\\/c .*"
           },
           {
             "program": "shutdown",
